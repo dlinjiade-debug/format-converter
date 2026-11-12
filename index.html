@@ -162,7 +162,7 @@ const LBL={pdf:'PDF',docx:'DOCX',doc:'DOC',pptx:'PPTX',ppt:'PPT',xlsx:'XLSX',xls
 
 // ====== Format Conversion ======
 let sf=null,st=null;
-let activeConversion=null;
+let activeConversion=null,mergeRunning=false,inputRevision=0;
 function conversionSignal(){return activeConversion?.controller.signal}
 function checkConversion(){if(conversionSignal()?.aborted)throw new DOMException('转换已取消','AbortError')}
 async function conversionYield(){checkConversion();await new Promise(resolve=>setTimeout(resolve,0));checkConversion()}
@@ -223,19 +223,27 @@ async function waitForImages(root){
   checkConversion();
 }
 function showError(message,container=$('res')){
+  ConversionWorkbench.disposePreview();
   releaseResultUrl(container);
   container.replaceChildren();
   const error=document.createElement('div');error.className='res-err';error.textContent='转换失败：'+String(message||'未知错误');
-  const retry=document.createElement('button');retry.className='rst';retry.type='button';retry.textContent='重试';retry.addEventListener('click',rst);
+  const retry=document.createElement('button');retry.className='rst';retry.type='button';retry.textContent='重新选择文件';retry.addEventListener('click',()=>resetTool(container));
   container.append(error,retry);container.classList.add('show');
+  WorkbenchUI.setStage('error',container.id==='resM'?'mg':container.id==='resI'?'im':'cv');
 }
-function rst(){ConversionWorkbench.clear();if(activeConversion)cancelConversion();$('pptOptions').style.display='none';$('wordMode').style.display='none';setConversionWarnings([]);[$('res'),$('resM'),$('resI')].forEach(releaseResultUrl);clearImagePreviewUrls();sf=null;st=null;$('fi2').classList.remove('show');$('fs').classList.remove('show');$('pdfMode').classList.remove('show');$('go').classList.remove('show');$('prog').classList.remove('show');$('res').classList.remove('show');$('res').replaceChildren();$('fg').replaceChildren();$('fi').value='';$('bar').className='bar ok';$('progD').textContent=''}
+function rst(){inputRevision++;ConversionWorkbench.clear();if(activeConversion)cancelConversion();$('pptOptions').style.display='none';$('wordMode').style.display='none';setConversionWarnings([]);releaseResultUrl($('res'));sf=null;st=null;$('fi2').classList.remove('show');$('fs').classList.remove('show');$('pdfMode').classList.remove('show');$('go').classList.remove('show');$('prog').classList.remove('show');$('res').classList.remove('show');$('res').replaceChildren();$('fg').replaceChildren();$('fi').value='';$('bar').className='bar ok';$('progD').textContent='';WorkbenchUI.setStage('empty')}
+function resetTool(container){
+  if(container.id==='res'){rst();return}
+  ConversionWorkbench.disposePreview();releaseResultUrl(container);container.replaceChildren();container.classList.remove('show');
+  if(container.id==='resM'){mf=[];$('fiM').value='';rM();WorkbenchUI.setStage('empty','mg')}
+  else{imf=[];$('fiI').value='';rI();WorkbenchUI.setStage('empty','im')}
+}
 function hook(el,ev,fn){el.addEventListener(ev,fn)}
 hook($('drop'),'dragover',e=>{e.preventDefault();$('drop').classList.add('over')});
 hook($('drop'),'dragleave',()=>$('drop').classList.remove('over'));
 hook($('drop'),'drop',e=>{e.preventDefault();$('drop').classList.remove('over');if(e.dataTransfer.files.length)handle(e.dataTransfer.files[0])});
 hook($('fi'),'change',()=>{if($('fi').files.length)handle($('fi').files[0])});
-hook($('fiX'),'click',rst);
+hook($('fiX'),'click',()=>{rst();$('fi').click()});
 
 function pdfModeValue(){
   const el=document.querySelector('input[name="pdfMode"]:checked');
@@ -256,8 +264,10 @@ function updatePdfMode(){
 }
 
 function handle(f){
+  inputRevision++;
   if(activeConversion)cancelConversion();
   ConversionWorkbench.clear();ConversionWorkbench.checkInput(f);
+  $('prog').classList.remove('show');$('progT').textContent='';$('progD').textContent='';
   releaseResultUrl($('res'));$('res').replaceChildren();$('res').classList.remove('show');
   sf=f;st=null;const e=ext(f.name);
   const ic=$('fiIco');ic.className='fi-ico '+(ICO[e]||'txt');ic.textContent=LBL[e]||e.toUpperCase();
@@ -266,16 +276,17 @@ function handle(f){
   const routes=R[e];$('fg').innerHTML='';
   if(routes&&routes.length){
     routes.forEach(r=>{
-      const b=document.createElement('div');b.className='fb';
-      b.innerHTML=`<span class="e">.${r.f}</span><span class="n">${r.n}</span>`;
-      b.onclick=()=>{st=r.f;$('fg').querySelectorAll('.fb').forEach(x=>x.classList.remove('on'));b.classList.add('on');$('go').classList.add('show');updatePdfMode()};
+      const b=document.createElement('button');b.type='button';b.className='fb';b.setAttribute('aria-label',r.n);b.setAttribute('aria-pressed','false');
+      b.innerHTML=`<span class="e"><span class="sr-only">.</span>${r.f.toUpperCase()}</span><span class="n"${r.n===r.f.toUpperCase()?' hidden':''}>${r.n}</span>`;
+      b.onclick=()=>{if(isConversionRunning())return;st=r.f;$('fg').querySelectorAll('.fb').forEach(x=>x.classList.remove('on'));b.classList.add('on');$('go').classList.add('show');updatePdfMode();WorkbenchUI.setStage('ready')};
       $('fg').appendChild(b);
     });
     $('fs').classList.add('show');$('go').classList.remove('show');updatePdfMode();
-  }else{$('fg').innerHTML='<p style="color:var(--text3);font-size:13px;line-height:1.8">此格式暂不支持浏览器端转换<br><span style="font-size:12px">MOV/AVI/MKV 等请先用格式工厂或 FFmpeg 转为 MP4(H.264)</span></p>';$('fs').classList.add('show')}
+  }else{$('fg').innerHTML='<p style="color:var(--text3);font-size:13px;line-height:1.8">此格式暂不支持转换，请选择界面支持的文件类型。</p>';$('fs').classList.add('show')}
+  WorkbenchUI.setStage(routes&&routes.length?'ready':'error');
 }
 
-function isConversionRunning(){return !!activeConversion}
+function isConversionRunning(){return !!activeConversion||mergeRunning}
 async function convertFile(file,target,options={}){
   return ConversionRegistry.convert(file,target,options);
 }
@@ -288,10 +299,11 @@ function cancelConversion(){
 }
 hook($('cancelConversion'),'click',cancelConversion);
 hook($('go'),'click',async()=>{
-  if(!sf||!st||activeConversion)return;
-  const file=sf,target=st,job={controller:new AbortController()};
+  if(!sf||!st||isConversionRunning())return;
+  const file=sf,target=st,job={controller:new AbortController(),revision:inputRevision};
   const options={pdfMode:pdfModeValue(),wordMode:$('wordModeValue').value,allowFallback:$('pptFallback').checked,signal:job.controller.signal};
   activeConversion=job;
+  WorkbenchUI.setStage('converting');ConversionWorkbench.disposePreview();
   ConversionWorkbench.lock(true);
   $('go').disabled=true;$('cancelConversion').style.display='block';$('cancelConversion').disabled=false;
   $('prog').classList.add('show');$('bar').className='bar ok';$('bar').style.width='';
@@ -302,19 +314,22 @@ hook($('go'),'click',async()=>{
     await ConversionWorkbench.preflight(file,{signal:job.controller.signal});checkConversion();
     const result=await convertFile(file,target,options);
     checkConversion();
+    if(job.revision!==inputRevision)return;
     $('bar').className='bar done';$('progT').textContent='转换完成';
     $('progD').textContent='文件已在本地生成';
     show(result.blob,file.name.replace(/\.[^.]+$/,'')+'.'+result.extension,$('res'),result.warnings);
   }catch(error){
+    if(job.revision!==inputRevision)return;
     if(job.controller.signal.aborted||error.name==='AbortError'){
       $('bar').className='bar err';$('progT').textContent='转换已取消';$('progD').textContent='可以重新选择文件或再次转换。';
+      WorkbenchUI.setStage('cancelled');
     }else{
       $('bar').className='bar err';$('progT').textContent='转换失败';$('progD').textContent=error.message;showError(error.message);
     }
   }finally{
     if(activeConversion===job)activeConversion=null;
     ConversionWorkbench.lock(false);
-    $('go').disabled=false;$('cancelConversion').style.display='none';
+    $('go').disabled=false;$('cancelConversion').style.display='none';WorkbenchUI.sync();
   }
 });
 
@@ -327,7 +342,7 @@ function show(blob,name,c,warnings=lastConversionWarnings){
   const icon=document.createElement('div');icon.className='ri';icon.textContent='✓';
   const title=document.createElement('div');title.className='rt';title.textContent='转换完成';
   const summary=document.createElement('div');summary.className='rs';summary.textContent=`${String(name)} (${sz(blob.size)})`;
-  const download=document.createElement('a');download.className='dl';download.href=u;download.download=String(name);download.textContent='下载文件';
+  const download=document.createElement('a');download.className='dl';download.href=u;download.download=String(name);download.textContent=window.desktopBridge?'保存文件':'下载文件';
   result.append(icon,title,summary,download);
   download.addEventListener('click',async event=>{
     if(!window.desktopBridge&&!window.showDirectoryPicker)return;
@@ -337,15 +352,16 @@ function show(blob,name,c,warnings=lastConversionWarnings){
   });
   if(warnings&&warnings.length){
     const box=document.createElement('div');
-    box.style.cssText='margin:14px auto 0;padding:12px 14px;text-align:left;border:1px solid rgba(245,158,11,.25);border-radius:10px;background:rgba(245,158,11,.08);color:#fbbf24;font-size:12px;line-height:1.7;max-width:620px';
+    box.className='conversion-warning';box.setAttribute('role','note');
     const heading=document.createElement('b');heading.textContent='兼容性提示';
     const list=document.createElement('ul');list.style.margin='6px 0 0 18px';
     warnings.forEach(warning=>{const item=document.createElement('li');item.textContent=String(warning);list.appendChild(item)});
     box.append(heading,list);result.appendChild(box);
   }
-  const reset=document.createElement('button');reset.className='rst';reset.type='button';reset.textContent='转换其他文件';reset.addEventListener('click',rst);
+  const reset=document.createElement('button');reset.className='rst';reset.type='button';reset.textContent=c.id==='res'?'转换其他文件':'重新选择文件';reset.addEventListener('click',()=>resetTool(c));
   c.append(result,reset);
   c.classList.add('show');
+  WorkbenchUI.setStage('completed',c.id==='resM'?'mg':c.id==='resI'?'im':'cv');
   ConversionWorkbench.attachPreview(blob,String(name),result).catch(()=>{});
 }
 
@@ -1999,9 +2015,17 @@ hook($('dropM'),'dragover',e=>{e.preventDefault();$('dropM').classList.add('over
 hook($('dropM'),'dragleave',()=>$('dropM').classList.remove('over'));
 hook($('dropM'),'drop',e=>{e.preventDefault();$('dropM').classList.remove('over');addM(e.dataTransfer.files)});
 hook($('fiM'),'change',()=>addM($('fiM').files));
-function addM(fs){Array.from(fs).forEach(f=>{if(ext(f.name)==='pdf')mf.push(f)});rM()}
-function rM(){const list=$('ml');list.replaceChildren();mf.forEach((f,i)=>{const row=document.createElement('div');row.className='mi';const index=document.createElement('span');index.className='mi-i';index.textContent=String(i+1);const name=document.createElement('span');name.className='mi-n';name.textContent=f.name;const size=document.createElement('span');size.className='mi-s';size.textContent=sz(f.size);const remove=document.createElement('button');remove.className='mi-x';remove.type='button';remove.textContent='移除';remove.addEventListener('click',()=>{mf.splice(i,1);rM()});row.append(index,name,size,remove);list.appendChild(row)});$('goM').style.display=mf.length>=2?'block':'none'}
-hook($('goM'),'click',async()=>{if(mf.length<2)return;$('progM').classList.add('show');$('goM').disabled=true;try{await ensure('PDFLib');const{PDFDocument}=PDFLib;const m=await PDFDocument.create();for(const f of mf){const s=await PDFDocument.load(await f.arrayBuffer());(await m.copyPages(s,s.getPageIndices())).forEach(p=>m.addPage(p))}show(new Blob([await m.save()],{type:'application/pdf'}),'合并结果.pdf',$('resM'))}catch(e){showError(e.message,$('resM'))}finally{$('progM').classList.remove('show');$('goM').disabled=false}});
+function addM(fs){if(isConversionRunning())return;Array.from(fs).forEach(f=>{if(ext(f.name)==='pdf')mf.push(f)});rM()}
+function rM(){const list=$('ml');list.replaceChildren();mf.forEach((f,i)=>{const row=document.createElement('div');row.className='mi';const index=document.createElement('span');index.className='mi-i';index.textContent=String(i+1);const name=document.createElement('span');name.className='mi-n';name.textContent=f.name;const size=document.createElement('span');size.className='mi-s';size.textContent=sz(f.size);const remove=document.createElement('button');remove.className='mi-x';remove.type='button';remove.textContent='移除';remove.addEventListener('click',()=>{if(isConversionRunning())return;mf.splice(i,1);rM()});row.append(index,name,size,remove);list.appendChild(row)});$('goM').style.display=mf.length>=2?'block':'none';WorkbenchUI.setStage(mf.length>=2?'ready':'empty','mg')}
+hook($('goM'),'click',async()=>{
+  if(mf.length<2||isConversionRunning())return;const files=mf.slice();mergeRunning=true;WorkbenchUI.setStage('converting','mg');ConversionWorkbench.lock(true);ConversionWorkbench.disposePreview();$('resM').classList.remove('show');$('progM').classList.add('show');$('goM').disabled=true;
+  try{
+    await ensure('PDFLib');const{PDFDocument}=PDFLib;const merged=await PDFDocument.create();
+    for(let i=0;i<files.length;i++){$('progM').querySelector('.prog-t').textContent=`正在合并第 ${i+1}/${files.length} 个文件…`;const source=await PDFDocument.load(await files[i].arrayBuffer());(await merged.copyPages(source,source.getPageIndices())).forEach(page=>merged.addPage(page));await new Promise(resolve=>setTimeout(resolve,0))}
+    show(new Blob([await merged.save()],{type:'application/pdf'}),'合并结果.pdf',$('resM'),[]);
+  }catch(error){showError(error.message,$('resM'))}
+  finally{mergeRunning=false;$('progM').classList.remove('show');$('goM').disabled=false;ConversionWorkbench.lock(false);WorkbenchUI.sync()}
+});
 
 // ====== Image Merge ======
 let imf=[];
@@ -2009,9 +2033,23 @@ hook($('dropI'),'dragover',e=>{e.preventDefault();$('dropI').classList.add('over
 hook($('dropI'),'dragleave',()=>$('dropI').classList.remove('over'));
 hook($('dropI'),'drop',e=>{e.preventDefault();$('dropI').classList.remove('over');addI(e.dataTransfer.files)});
 hook($('fiI'),'change',()=>addI($('fiI').files));
-function addI(fs){Array.from(fs).forEach(f=>{if(f.type.startsWith('image/'))imf.push(f)});rI()}
-function rI(){clearImagePreviewUrls();const list=$('il');list.replaceChildren();imf.forEach((f,i)=>{const url=URL.createObjectURL(f);imagePreviewUrls.push(url);const item=document.createElement('div');item.className='it';const image=document.createElement('img');image.src=url;image.alt=f.name;const remove=document.createElement('button');remove.type='button';remove.textContent='x';remove.addEventListener('click',()=>{imf.splice(i,1);rI()});item.append(image,remove);list.appendChild(item)});$('goI').style.display=imf.length?'block':'none'}
-hook($('goI'),'click',async()=>{if(!imf.length)return;$('progI').classList.add('show');$('goI').disabled=true;try{await ensure('jspdf');const{jsPDF}=window.jspdf;let doc=null;for(const f of imf){const img=await loadImg(f);const w=img.naturalWidth,h=img.naturalHeight;if(!doc)doc=new jsPDF({unit:'px',format:[w,h],orientation:w>h?'landscape':'portrait'});else doc.addPage([w,h],w>h?'landscape':'portrait');const c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(img,0,0);doc.addImage(c.toDataURL('image/jpeg',.95),'JPEG',0,0,w,h);c.width=0;c.height=0}show(doc.output('blob'),'图片合并.pdf',$('resI'))}catch(e){showError(e.message,$('resI'))}finally{$('progI').classList.remove('show');$('goI').disabled=false}});
+function addI(fs){if(isConversionRunning())return;Array.from(fs).forEach(f=>{if(f.type.startsWith('image/'))imf.push(f)});rI()}
+function rI(){clearImagePreviewUrls();const list=$('il');list.replaceChildren();imf.forEach((f,i)=>{const url=URL.createObjectURL(f);imagePreviewUrls.push(url);const item=document.createElement('div');item.className='it';const image=document.createElement('img');image.src=url;image.alt=f.name;const remove=document.createElement('button');remove.type='button';remove.setAttribute('aria-label','移除 '+f.name);remove.innerHTML='<svg class="icon" aria-hidden="true"><use href="#ui-close"/></svg>';remove.addEventListener('click',()=>{if(isConversionRunning())return;imf.splice(i,1);rI()});item.append(image,remove);list.appendChild(item)});$('goI').style.display=imf.length?'block':'none';WorkbenchUI.setStage(imf.length?'ready':'empty','im')}
+hook($('goI'),'click',async()=>{
+  if(!imf.length||isConversionRunning())return;const files=imf.slice();mergeRunning=true;WorkbenchUI.setStage('converting','im');ConversionWorkbench.lock(true);ConversionWorkbench.disposePreview();$('resI').classList.remove('show');$('progI').classList.add('show');$('goI').disabled=true;
+  try{
+    await ensure('jspdf');const{jsPDF}=window.jspdf;let doc=null;
+    for(let i=0;i<files.length;i++){
+      $('progI').querySelector('.prog-t').textContent=`正在合并第 ${i+1}/${files.length} 张图片…`;const image=await loadImg(files[i]),w=image.naturalWidth,h=image.naturalHeight;
+      if(!doc)doc=new jsPDF({unit:'px',format:[w,h],orientation:w>h?'landscape':'portrait'});else doc.addPage([w,h],w>h?'landscape':'portrait');
+      const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;
+      try{canvas.getContext('2d').drawImage(image,0,0);doc.addImage(canvas.toDataURL('image/jpeg',.95),'JPEG',0,0,w,h)}finally{canvas.width=0;canvas.height=0}
+      await new Promise(resolve=>setTimeout(resolve,0));
+    }
+    show(doc.output('blob'),'图片合并.pdf',$('resI'),[]);
+  }catch(error){showError(error.message,$('resI'))}
+  finally{mergeRunning=false;$('progI').classList.remove('show');$('goI').disabled=false;ConversionWorkbench.lock(false);WorkbenchUI.sync()}
+});
 
 </script>
 </body>

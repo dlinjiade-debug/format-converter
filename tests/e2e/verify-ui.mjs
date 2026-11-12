@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {launchBrowser,repoFileUrl} from './helpers.mjs';
+import {buildFixture} from './fixture-factory.mjs';
 const browser=await launchBrowser();let failed=0;
 const check=async(name,run)=>{try{await run();console.log('PASS',name)}catch(error){failed++;console.error('FAIL',name,error.message)}};
 try{
@@ -58,7 +59,9 @@ try{
    await page.locator('#fg .fb').filter({hasText:'.pdf'}).click();await page.locator('#go').click();await page.locator('#res .wb-page canvas').waitFor();
    const bytes=await page.evaluate(async()=>{await ensure('jspdf');const pdf=new jspdf.jsPDF();pdf.text('Merged page',20,30);return Array.from(new Uint8Array(pdf.output('arraybuffer')))});
    await page.getByRole('tab',{name:'PDF 合并',exact:true}).click();await page.locator('#fiM').setInputFiles(['first.pdf','second.pdf'].map(name=>({name,mimeType:'application/pdf',buffer:Buffer.from(bytes)})));
+   await page.evaluate(()=>document.querySelector('#goM').addEventListener('click',()=>{window.mergeControlsLocked=document.querySelector('#tab-cv').disabled&&document.querySelector('#fiM').disabled}));
    await page.locator('#goM').click();await page.waitForFunction(()=>document.querySelector('#resM .wb-preview-controls')?.textContent.includes('1 / 2'));
+   assert.equal(await page.evaluate(()=>window.mergeControlsLocked),true,'merging must lock conflicting navigation and inputs');
    await page.getByRole('tab',{name:'格式转换',exact:true}).click();
    await page.waitForFunction(()=>{const c=document.querySelector('#res .wb-page canvas');return c?.width>0&&c?.height>0},{},{timeout:5000});
    assert.equal(await page.locator('#res .wb-preview-controls').count(),1,'returning must not duplicate the toolbar');
@@ -78,6 +81,53 @@ try{
    await page.goto(repoFileUrl('index.html'));await page.locator('#fi').setInputFiles({name:'image.svg',mimeType:'image/svg+xml',buffer:Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="80" height="60"><rect width="80" height="60" fill="#e11d48"/></svg>')});
    await page.locator('#fg .fb').filter({hasText:'.png'}).click();await page.locator('#go').click();await page.waitForFunction(()=>document.querySelector('#res .wb-image')?.naturalWidth>0);
    assert.equal(await page.locator('#res .wb-page').count(),0);assert.equal(await page.locator('#previewPane [data-preview-empty]').isVisible(),false);
+  }finally{await page.close()}
+ });
+ await check('formats are keyboard-operable and completion advances the workflow',async()=>{
+  const page=await browser.newPage();try{
+   await page.goto(repoFileUrl('index.html'));await page.locator('#fi').setInputFiles({name:'键盘转换示例.txt',mimeType:'text/plain',buffer:Buffer.from('Keyboard format and workflow')});
+   const target=page.getByRole('button',{name:'PDF',exact:true});assert.equal(await target.count(),1,'format choices must be actual accessible controls');await target.focus();await page.keyboard.press('Enter');assert.equal(await target.getAttribute('aria-pressed'),'true');
+   await page.locator('#go').click();await page.locator('#res .wb-page canvas').waitFor();assert.equal(await page.locator('[data-stepper=cv] [aria-current=step]').getAttribute('data-step'),'3');
+  }finally{await page.close()}
+ });
+ await check('running jobs lock conflicting controls and replacement input stays fresh',async()=>{
+  const page=await browser.newPage();try{
+   await page.goto(repoFileUrl('index.html'));await page.locator('#fi').setInputFiles({name:'pending.txt',mimeType:'text/plain',buffer:Buffer.from('A pending conversion line\n'.repeat(6000))});
+   await page.locator('#fg .fb').filter({hasText:'.pdf'}).click();await page.locator('#go').click();await page.waitForFunction(()=>isConversionRunning());
+   assert.equal(await page.locator('#fg .fb').first().isDisabled(),true,'format cannot change mid-job');assert.equal(await page.locator('#captureQuality').isDisabled(),true);
+   await page.locator('#fi').setInputFiles({name:'replacement.txt',mimeType:'text/plain',buffer:Buffer.from('Fresh input')});await page.waitForFunction(()=>!isConversionRunning());
+   assert.equal(await page.locator('#fiName').textContent(),'replacement.txt');assert.equal(await page.locator('#prog').isVisible(),false,'an old cancel status must not cover fresh input');assert.equal(await page.locator('#res').isVisible(),false);
+  }finally{await page.close()}
+ });
+ await check('PPT compatibility actions stay accessible inside advanced settings',async()=>{
+  const page=await browser.newPage();try{
+   await page.goto(repoFileUrl('index.html'));await page.locator('#fi').setInputFiles({name:'minimal.pptx',mimeType:'application/vnd.openxmlformats-officedocument.presentationml.presentation',buffer:await buildFixture({pages:12})});await page.locator('#fg .fb').filter({hasText:'.pdf'}).click();
+   assert.equal(await page.locator('#workbenchSettings #pptOptions').count(),1,'rare compatibility controls must not clutter the main flow');
+   await page.locator('#workbenchSettings summary').click();assert.equal(await page.locator('#printPpt').isVisible(),true);
+  }finally{await page.close()}
+ });
+ await check('image merge advances its own workflow without clearing another result',async()=>{
+  const page=await browser.newPage();try{
+   await page.goto(repoFileUrl('index.html'));await page.locator('#fi').setInputFiles({name:'retained.txt',mimeType:'text/plain',buffer:Buffer.from('Retain this independent result')});await page.locator('#fg .fb').filter({hasText:'.pdf'}).click();await page.locator('#go').click();await page.locator('#res .wb-page canvas').waitFor();
+   await page.getByRole('tab',{name:'图片合并 PDF',exact:true}).click();const png=await page.evaluate(()=>{const c=document.createElement('canvas');c.width=80;c.height=60;c.getContext('2d').fillRect(0,0,80,60);return Array.from(Uint8Array.from(atob(c.toDataURL().split(',')[1]),x=>x.charCodeAt(0)))});
+   await page.locator('#fiI').setInputFiles([{name:'one.png',mimeType:'image/png',buffer:Buffer.from(png)},{name:'two.png',mimeType:'image/png',buffer:Buffer.from(png)}]);await page.locator('#goI').click();await page.waitForFunction(()=>document.querySelector('#resI .wb-preview-controls')?.textContent.includes('1 / 2'));
+   assert.equal(await page.locator('[data-stepper=im] [aria-current=step]').getAttribute('data-step'),'3');
+   await page.locator('#resI > .rst').click();assert.equal(await page.locator('#il .it').count(),0,'reset must clear image inputs, not the format conversion tool');
+   await page.getByRole('tab',{name:'格式转换',exact:true}).click();assert.equal(await page.locator('#res .dl').isVisible(),true);
+  }finally{await page.close()}
+ });
+ await check('selected-file metadata uses actual preflight page count',async()=>{
+  const page=await browser.newPage();try{
+   await page.goto(repoFileUrl('index.html'));await page.locator('#fi').setInputFiles({name:'真实预检示例.pptx',mimeType:'application/vnd.openxmlformats-officedocument.presentationml.presentation',buffer:await buildFixture({pages:12})});
+   await page.waitForFunction(()=>document.querySelector('#fiMeta')?.textContent.includes('12 页'),{},{timeout:5000});assert.match(await page.locator('#fiMeta').textContent(),/PPTX/);
+  }finally{await page.close()}
+ });
+ await check('long names stay contained and failed conversion never claims completion',async()=>{
+  const page=await browser.newPage({viewport:{width:390,height:844}});try{
+   await page.goto(repoFileUrl('index.html'));const name='非常长的中文文件名_'.repeat(6)+'.docx';await page.locator('#fi').setInputFiles({name,mimeType:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',buffer:Buffer.from('not a valid document')});await page.locator('#fg .fb').filter({hasText:'.pdf'}).click();
+   assert.equal(await page.locator('#fiName').textContent(),name);assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+   assert.equal(await page.locator('#wordMode').evaluate(el=>!!(el.compareDocumentPosition(document.querySelector('#go'))&Node.DOCUMENT_POSITION_FOLLOWING)),true);
+   await page.locator('#go').click();await page.locator('#res .res-err').waitFor();assert.notEqual(await page.locator('[data-stepper=cv] [aria-current=step]').getAttribute('data-step'),'3');assert.equal(await page.locator('#res .dl').count(),0);
   }finally{await page.close()}
  });
 }finally{await browser.close()}
