@@ -16,9 +16,10 @@ try{
  await page.waitForFunction(()=>!!window.desktopBridge&&!!document.querySelector('#workbenchSettings'));
  const security=await page.evaluate(()=>({node:typeof window.require,bridge:Object.isFrozen(window.desktopBridge)}));assert.equal(security.node,'undefined');assert.equal(security.bridge,true);
  await app.evaluate(({dialog},dirs)=>{let n=0;dialog.showOpenDialog=async()=>({canceled:false,filePaths:[dirs[n++]]})},['input','output','reference'].map(n=>join(temp,n)));
- await page.locator('#workbenchSettings summary').click();
- for(const kind of ['input','output','reference'])await page.locator('#choose-'+kind).click();
+ await page.getByRole('button',{name:'设置',exact:true}).click();
+ for(const kind of ['input','output','reference'])await page.locator(kind==='output'?'#choose-output-settings':'#choose-'+kind).click();
  const settings=await page.evaluate(()=>desktopBridge.getSettings());assert.equal(settings.paths.output,join(temp,'output'));
+ assert.equal(await page.locator('#path-output').textContent(),join(temp,'output'));assert.equal(await page.locator('#settings-path-output').textContent(),join(temp,'output'));
  await page.locator('#directorySettings .wb-path').first().getByRole('button',{name:'列出文件'}).click();
  await page.getByRole('button',{name:'native-source.pptx',exact:true}).click();
  await page.locator('#fg .fb').filter({hasText:'.pdf'}).click();await page.locator('#go').click();
