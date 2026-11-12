@@ -3,333 +3,72 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1.0">
-<title>linjiade 的转换器</title>
-<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🔄</text></svg>">
+<title>linjiade 转换器</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23a078f4' d='M5 2h9l5 5v15H5z'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="lib/workbench-ui.css">
 <script>if(typeof pdfjsLib!=='undefined'){pdfjsLib.GlobalWorkerOptions.workerSrc='lib/pdf.worker.min.js'}</script>
 <script>async function ensureDocx(){if(typeof docx!=='undefined'&&docx.Document)return;await new Promise((ok,no)=>{const s=document.createElement('script');s.src='lib/docx.index.umd.js';s.onload=ok;s.onerror=()=>no(new Error('docx'));document.head.appendChild(s)})}</script>
 <script src="lib/conversion-codecs.js"></script>
 <script src="lib/conversion-registry.js"></script>
 <script src="lib/font-support.js"></script>
+<script src="lib/workbench-ui.js"></script>
 <script src="lib/conversion-workbench.js"></script>
-<style>
-*,*::before,*::after{margin:0;padding:0;box-sizing:border-box}
-:root{
-  --bg:#06060b;--surface:rgba(255,255,255,0.035);--surface2:rgba(255,255,255,0.06);
-  --border:rgba(255,255,255,0.07);--border2:rgba(255,255,255,0.12);
-  --text:#eeeef2;--text2:#9898b0;--text3:#5c5c72;
-  --violet:#8b5cf6;--violet2:#a78bfa;--violet-bg:rgba(139,92,246,0.1);
-  --rose:#f43f5e;--emerald:#10b981;--amber:#f59e0b;--sky:#0ea5e9;
-  --r:16px;--r2:24px;
-  --sans:'Plus Jakarta Sans','Microsoft YaHei',system-ui,sans-serif;
-  --serif:'Playfair Display',Georgia,serif;
-  --mono:'JetBrains Mono','Consolas',monospace;
-}
-html{-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;background:var(--bg)}
-body{font-family:var(--sans);background:transparent;color:var(--text);line-height:1.6;min-height:100vh;overflow-x:hidden}
-
-/* Layout */
-.page{max-width:840px;margin:0 auto;padding:52px 24px 80px;position:relative;z-index:1}
-
-/* Hero */
-.hero{text-align:center;margin-bottom:52px}
-.badge{display:inline-flex;align-items:center;gap:7px;font:600 11px/1 var(--sans);letter-spacing:.1em;text-transform:uppercase;
-  color:var(--violet2);background:var(--violet-bg);border:1px solid rgba(139,92,246,.18);border-radius:999px;padding:7px 18px;margin-bottom:22px;
-  backdrop-filter:blur(12px)}
-.badge::before{content:'';width:6px;height:6px;background:var(--emerald);border-radius:50%;animation:pulse 2s infinite}
-@keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.4;transform:scale(.7)}}
-.hero h1{font:700 clamp(38px,7vw,62px)/1.05 var(--serif);letter-spacing:-.04em;margin-bottom:14px;
-  background:linear-gradient(135deg,#eeeef2 0%,#a78bfa 45%,#f43f5e 100%);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
-.hero h1 .thin{font-weight:500;opacity:1;background:linear-gradient(135deg,rgba(238,238,242,.5),rgba(167,139,250,.7));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
-.hero p{font-size:15px;color:var(--text2);max-width:480px;margin:0 auto;line-height:1.8}
-.stats{display:flex;justify-content:center;gap:36px;margin-top:28px;flex-wrap:wrap}
-.stat-num{font:700 28px/1 var(--serif);background:linear-gradient(135deg,var(--violet2),var(--rose));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
-.stat-lbl{font:500 10px/1 var(--sans);color:var(--text3);text-transform:uppercase;letter-spacing:.08em;margin-top:4px}
-
-/* Card */
-.card{background:rgba(6,6,11,.75);border:1px solid var(--border);border-radius:var(--r2);
-  box-shadow:0 8px 40px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.04);overflow:hidden;
-  backdrop-filter:blur(30px);-webkit-backdrop-filter:blur(30px)}
-
-/* Tabs */
-.tabs{display:flex;padding:6px;gap:4px;border-bottom:1px solid var(--border)}
-.tab{flex:1;padding:12px 8px;border:none;background:0 0;font:600 13px/1 var(--sans);color:var(--text3);
-  cursor:pointer;transition:all .3s;border-radius:10px;letter-spacing:.01em}
-.tab:hover{color:var(--text2);background:rgba(255,255,255,.025)}
-.tab.active{color:var(--text);background:var(--violet-bg);box-shadow:0 0 24px rgba(139,92,246,.08)}
-.body{padding:32px}
-
-/* Dropzone */
-.drop{border:1.5px dashed rgba(255,255,255,.1);border-radius:var(--r);padding:52px 24px;text-align:center;
-  cursor:pointer;transition:all .4s cubic-bezier(.4,0,.2,1);background:rgba(255,255,255,.015);position:relative;overflow:hidden}
-.drop::before{content:'';position:absolute;inset:0;background:radial-gradient(circle at 50% 50%,rgba(139,92,246,.07),transparent 70%);opacity:0;transition:opacity .4s}
-.drop:hover::before,.drop.over::before{opacity:1}
-.drop:hover,.drop.over{border-color:var(--violet);background:rgba(139,92,246,.03);transform:scale(1.003);box-shadow:0 0 50px rgba(139,92,246,.07)}
-.drop svg{width:44px;height:44px;color:var(--text3);margin-bottom:14px;transition:all .4s}
-.drop:hover svg{color:var(--violet2);transform:translateY(-4px)}
-.drop .t{font:600 15px/1.4 var(--sans);color:var(--text);margin-bottom:6px}
-.drop .s{font:400 13px/1.4 var(--sans);color:var(--text3)}
-.drop .s b{color:var(--violet2);font-weight:600}
-.drop input{position:absolute;inset:0;opacity:0;cursor:pointer}
-
-/* File info */
-.fi{display:none;background:rgba(255,255,255,.025);border:1px solid var(--border);border-radius:var(--r);
-  padding:14px 18px;margin-top:16px;align-items:center;gap:14px;backdrop-filter:blur(12px);animation:fadeUp .3s ease-out}
-.fi.show{display:flex}
-.fi-ico{width:44px;height:44px;border-radius:12px;display:flex;align-items:center;justify-content:center;
-  font:800 10px/1 var(--sans);letter-spacing:.03em;text-transform:uppercase;flex-shrink:0;position:relative}
-.fi-ico::after{content:'';position:absolute;inset:-3px;border-radius:15px;opacity:.25;filter:blur(10px);z-index:-1}
-.fi-ico.pdf{background:linear-gradient(135deg,rgba(244,63,94,.18),rgba(244,63,94,.06));color:#fb7185;border:1px solid rgba(244,63,94,.25)}
-.fi-ico.pdf::after{background:var(--rose)}
-.fi-ico.doc{background:linear-gradient(135deg,rgba(14,165,233,.18),rgba(14,165,233,.06));color:#38bdf8;border:1px solid rgba(14,165,233,.25)}
-.fi-ico.doc::after{background:var(--sky)}
-.fi-ico.ppt{background:linear-gradient(135deg,rgba(245,158,11,.18),rgba(245,158,11,.06));color:#fbbf24;border:1px solid rgba(245,158,11,.25)}
-.fi-ico.ppt::after{background:var(--amber)}
-.fi-ico.xls{background:linear-gradient(135deg,rgba(16,185,129,.18),rgba(16,185,129,.06));color:#34d399;border:1px solid rgba(16,185,129,.25)}
-.fi-ico.xls::after{background:var(--emerald)}
-.fi-ico.img{background:linear-gradient(135deg,rgba(167,139,250,.18),rgba(167,139,250,.06));color:#c4b5fd;border:1px solid rgba(167,139,250,.25)}
-.fi-ico.img::after{background:var(--violet2)}
-.fi-ico.txt{background:rgba(255,255,255,.04);color:var(--text2);border:1px solid var(--border)}
-.fi-ico.web{background:linear-gradient(135deg,rgba(14,165,233,.18),rgba(14,165,233,.06));color:#38bdf8;border:1px solid rgba(14,165,233,.25)}
-.fi-ico.vid{background:linear-gradient(135deg,rgba(236,72,153,.18),rgba(236,72,153,.06));color:#f472b6;border:1px solid rgba(236,72,153,.25)}
-.fi-ico.vid::after{background:#ec4899}
-.fi-ico.aud{background:linear-gradient(135deg,rgba(245,158,11,.18),rgba(245,158,11,.06));color:#fbbf24;border:1px solid rgba(245,158,11,.25)}
-.fi-ico.aud::after{background:var(--amber)}
-.fi-name{font-weight:600;font-size:14px;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.fi-meta{font-size:12px;color:var(--text3);margin-top:2px}
-.fi-det{flex:1;min-width:0}
-.fi-x{background:0 0;border:none;cursor:pointer;color:var(--text3);padding:6px;border-radius:8px;transition:all .2s}
-.fi-x:hover{background:rgba(244,63,94,.1);color:var(--rose)}
-
-/* Format grid */
-.fs{margin-top:24px;display:none}.fs.show{display:block}
-.fs label{display:block;font:700 11px/1 var(--sans);letter-spacing:.08em;text-transform:uppercase;color:var(--text3);margin-bottom:12px}
-.fg{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:8px}
-.fb{padding:14px 10px;border:1px solid var(--border);border-radius:12px;background:rgba(255,255,255,.015);
-  cursor:pointer;text-align:center;transition:all .3s cubic-bezier(.4,0,.2,1);position:relative;overflow:hidden}
-.fb::before{content:'';position:absolute;inset:0;background:radial-gradient(circle at 50% 50%,rgba(139,92,246,.1),transparent);opacity:0;transition:opacity .3s}
-.fb:hover{border-color:rgba(139,92,246,.35);background:rgba(139,92,246,.05);transform:translateY(-2px);box-shadow:0 4px 20px rgba(139,92,246,.1)}
-.fb:hover::before{opacity:1}
-.fb.on{border-color:var(--violet);background:linear-gradient(135deg,rgba(139,92,246,.18),rgba(167,139,250,.08));color:#fff;
-  box-shadow:0 0 30px rgba(139,92,246,.12),inset 0 1px 0 rgba(255,255,255,.08)}
-.fb .e{font-weight:700;font-size:14px;display:block}
-.fb .n{font-size:10px;opacity:.45;margin-top:3px}
-
-.mode{display:none;margin-top:18px;padding:14px;border:1px solid var(--border);border-radius:14px;background:rgba(255,255,255,.02)}
-.mode.show{display:block}
-.mode-h{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px}
-.mode-h label{font:700 11px/1 var(--sans);letter-spacing:.08em;text-transform:uppercase;color:var(--text3)}
-.mode-note{font-size:11px;color:var(--text3);line-height:1.5}
-.seg{display:grid;grid-template-columns:1fr 1fr;gap:6px}
-.seg input{position:absolute;opacity:0;pointer-events:none}
-.seg label{display:block;margin:0;padding:11px 10px;border:1px solid var(--border);border-radius:10px;background:rgba(255,255,255,.015);cursor:pointer;text-align:center;color:var(--text2);transition:all .2s}
-.seg label b{display:block;font-size:13px;color:var(--text);margin-bottom:3px}
-.seg label span{font-size:10px;color:var(--text3)}
-.seg input:checked+label{border-color:var(--violet);background:var(--violet-bg);box-shadow:0 0 22px rgba(139,92,246,.1)}
-
-/* Button */
-.go{width:100%;padding:16px;margin-top:24px;border:none;border-radius:14px;
-  background:linear-gradient(135deg,#8b5cf6,#7c3aed);color:#fff;font:600 15px/1 var(--sans);
-  cursor:pointer;transition:all .3s cubic-bezier(.4,0,.2,1);display:none;letter-spacing:.02em;position:relative;overflow:hidden}
-.go::before{content:'';position:absolute;top:0;left:-100%;width:100%;height:100%;
-  background:linear-gradient(90deg,transparent,rgba(255,255,255,.15),transparent);transition:left .5s}
-.go.show{display:block}
-.go:hover:not(:disabled){transform:translateY(-2px);box-shadow:0 8px 30px rgba(139,92,246,.3)}
-.go:hover:not(:disabled)::before{left:100%}
-.go:active:not(:disabled){transform:translateY(0)}
-.go:disabled{opacity:.3;cursor:not-allowed}
-
-/* Progress */
-.prog{margin-top:20px;display:none}.prog.show{display:block}
-.bar-bg{background:rgba(255,255,255,.05);border-radius:8px;height:5px;overflow:hidden}
-.bar{height:100%;border-radius:8px;width:0;transition:width .5s}
-.bar.ok{background:linear-gradient(90deg,var(--violet),var(--rose),var(--amber));background-size:300% 100%;animation:rb 2s linear infinite}
-.bar.done{width:100%;background:linear-gradient(90deg,var(--emerald),#059669);box-shadow:0 0 16px rgba(16,185,129,.3)}
-.bar.err{width:100%;background:linear-gradient(90deg,var(--rose),#e11d48);box-shadow:0 0 16px rgba(244,63,94,.3)}
-@keyframes rb{0%{background-position:0}100%{background-position:300%}}
-.prog-t{font-size:12px;color:var(--text3);margin-top:10px;text-align:center}
-.prog-detail{font-size:11px;color:var(--text3);margin-top:4px;text-align:center;font-family:var(--mono);opacity:.7}
-
-/* Result */
-.res{margin-top:20px;display:none;text-align:center}.res.show{display:block}
-.res-ok{background:rgba(16,185,129,.07);border:1px solid rgba(16,185,129,.12);border-radius:var(--r);padding:32px;backdrop-filter:blur(12px)}
-.res-ok .ri{width:54px;height:54px;border-radius:50%;background:rgba(16,185,129,.12);display:inline-flex;align-items:center;
-  justify-content:center;margin-bottom:14px;box-shadow:0 0 30px rgba(16,185,129,.12);animation:pop .4s cubic-bezier(.175,.885,.32,1.275)}
-@keyframes pop{0%{transform:scale(0)}100%{transform:scale(1)}}
-.res-ok .rt{font-weight:700;color:#34d399;font-size:17px}
-.res-ok .rs{font-size:13px;color:var(--text2);margin-top:5px}
-.dl{display:inline-block;margin-top:18px;padding:12px 36px;background:linear-gradient(135deg,#10b981,#059669);
-  color:#fff;border-radius:12px;text-decoration:none;font-weight:600;font-size:14px;transition:all .3s;
-  cursor:pointer;border:none;font-family:var(--sans);box-shadow:0 4px 20px rgba(16,185,129,.2)}
-.dl:hover{transform:translateY(-2px);box-shadow:0 8px 30px rgba(16,185,129,.3)}
-.res-err{background:rgba(244,63,94,.07);border:1px solid rgba(244,63,94,.12);border-radius:var(--r);padding:24px;color:#fb7185;font-size:14px}
-.rst{margin-top:16px;padding:10px 28px;border:1px solid var(--border);border-radius:12px;background:rgba(255,255,255,.025);
-  color:var(--text2);font-size:13px;cursor:pointer;transition:all .3s;font-family:var(--sans)}
-.rst:hover{border-color:var(--violet);color:var(--violet2);background:var(--violet-bg)}
-
-/* Merge */
-.mi{display:flex;align-items:center;gap:10px;padding:12px 16px;background:rgba(255,255,255,.025);border:1px solid var(--border);
-  border-radius:12px;margin-bottom:6px;transition:all .2s;backdrop-filter:blur(12px)}
-.mi:hover{border-color:var(--border2);background:rgba(255,255,255,.04)}
-.mi-i{font:800 10px/1 var(--sans);color:var(--violet2);width:26px;height:26px;display:flex;align-items:center;
-  justify-content:center;background:var(--violet-bg);border-radius:7px;flex-shrink:0}
-.mi-n{flex:1;font-size:13px;font-weight:500;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.mi-s{font-size:11px;color:var(--text3);flex-shrink:0}
-.mi-x{background:0 0;border:none;color:var(--text3);cursor:pointer;font-size:12px;padding:6px;border-radius:8px;transition:all .2s;flex-shrink:0}
-.mi-x:hover{background:rgba(244,63,94,.1);color:var(--rose)}
-.ig{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
-.it{position:relative;width:76px;height:76px;border-radius:12px;overflow:hidden;border:1px solid var(--border);transition:all .2s}
-.it:hover{border-color:var(--violet);transform:scale(1.05);box-shadow:0 4px 16px rgba(0,0,0,.3)}
-.it img{width:100%;height:100%;object-fit:cover}
-.it button{position:absolute;top:4px;right:4px;background:rgba(0,0,0,.6);border:none;color:#fff;
-  width:20px;height:20px;border-radius:50%;cursor:pointer;font-size:10px;line-height:20px;text-align:center;backdrop-filter:blur(8px)}
-.it button:hover{background:var(--rose)}
-
-/* Tags */
-.tags{display:flex;flex-wrap:wrap;gap:8px;margin-top:28px;justify-content:center}
-.tag{padding:6px 14px;background:rgba(255,255,255,.035);border:1px solid var(--border);border-radius:999px;
-  font-size:11px;color:var(--text2);font-weight:500;letter-spacing:.02em;transition:all .3s;cursor:default}
-.tag:hover{border-color:rgba(139,92,246,.3);background:var(--violet-bg);color:var(--violet2)}
-
-/* Footer */
-.foot{text-align:center;margin-top:48px;padding-top:28px;border-top:1px solid var(--border)}
-.foot p{font-size:12px;color:var(--text3);line-height:1.8}
-.foot a{color:var(--violet2);text-decoration:none;font-weight:600;transition:color .2s}
-.foot a:hover{color:var(--rose)}
-
-@keyframes fadeUp{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:translateY(0)}}
-.anim{animation:fadeUp .6s cubic-bezier(.4,0,.2,1) both}
-
-@media(max-width:520px){
-  .page{padding:32px 14px 60px}.hero h1{font-size:34px}.body{padding:20px}
-  .fg{grid-template-columns:repeat(3,1fr)}.drop{padding:36px 16px}
-  .tab{font-size:12px;padding:10px 4px}.stats{gap:20px}.orb{opacity:.06}
-}
-</style>
 </head>
 <body>
-<!-- Strands WebGL 动态背景 -->
-<div id="us-bg" style="position:fixed;top:0;left:0;width:100vw;height:100vh;z-index:0;pointer-events:none;overflow:hidden;display:none"></div>
-<div id="bg-layer"></div>
-<style>
-#bg-layer{
-  position:fixed;top:0;left:0;width:100%;height:100%;z-index:-1;
-  background:#06060b;
-  background-image:
-    radial-gradient(circle at 25% 20%,rgba(139,92,246,.35),transparent 50%),
-    radial-gradient(circle at 75% 80%,rgba(244,63,94,.25),transparent 50%),
-    radial-gradient(circle at 55% 45%,rgba(14,165,233,.2),transparent 45%);
-}
-#us-bg{
-  position:fixed;top:0;left:0;width:100%;height:100%;z-index:0;
-  pointer-events:none;overflow:hidden;
-}
-</style>
-
-<div class="page">
-  <div class="hero anim">
-    <div class="badge">Browser-native · No Upload</div>
-    <h1>linjiade<span class="thin">'s</span> 转换器</h1>
-    <p>文档 · 图片 · 视频 · 音频 — 所有转换均在浏览器本地完成。</p>
-    <div class="stats">
-      <div><div class="stat-num">30+</div><div class="stat-lbl">格式转换</div></div>
-      <div><div class="stat-num">0 KB</div><div class="stat-lbl">文件上传</div></div>
-      <div><div class="stat-num">100%</div><div class="stat-lbl">本地处理</div></div>
-    </div>
-  </div>
-
-  <div class="card anim" style="animation-delay:.1s">
-    <div class="tabs" id="tabs">
-      <button class="tab active" data-t="cv">格式转换</button>
-      <button class="tab" data-t="mg">PDF 合并</button>
-      <button class="tab" data-t="im">图片合并 PDF</button>
-    </div>
-    <div class="body">
-
-      <!-- 格式转换 -->
-      <div id="p-cv">
-        <div class="drop" id="drop">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
-          <div class="t">拖拽文件到此处，或点击选择</div>
-          <div class="s">PDF · Word · PPT · Excel · 图片 · Markdown · HTML · 视频 · 音频</div>
-          <input type="file" id="fi">
+<svg class="svg-library" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs>
+<symbol id="ui-file" viewBox="0 0 24 24"><path d="M14 2H5a1 1 0 0 0-1 1v18a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1V8z"/><path d="M14 2v6h6"/></symbol>
+<symbol id="ui-page" viewBox="0 0 24 24"><path d="M14 2H5a1 1 0 0 0-1 1v18a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1V8z"/><path d="M14 2v6h6M8 12h8M8 16h8"/></symbol>
+<symbol id="ui-convert" viewBox="0 0 24 24"><path d="M3 7h17l-4-4M21 17H4l4 4M20 7l-4 4M4 17l4-4"/></symbol>
+<symbol id="ui-merge" viewBox="0 0 24 24"><path d="m12 3 10 5-10 5L2 8zM3 12l9 5 9-5M3 16l9 5 9-5"/></symbol>
+<symbol id="ui-image" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="18" rx="2"/><circle cx="8" cy="8" r="1.5"/><path d="m3 18 6-6 4 4 4-6 5 6"/></symbol>
+<symbol id="ui-upload" viewBox="0 0 24 24"><path d="M12 16V3m-5 5 5-5 5 5M3 15v5a1 1 0 0 0 1 1h16a1 1 0 0 0 1-1v-5"/></symbol>
+<symbol id="ui-settings" viewBox="0 0 24 24"><path d="m9 3-.7 2.3-2.2 1L4 5.8 2 9l1.6 1.8v2.4L2 15l2 3.2 2.1-.5 2.2 1L9 21h4l.8-2.3 2.1-1 2.1.5 2-3.2-1.6-1.8v-2.4L20 9l-2-3.2-2.1.5-2.1-1L13 3z"/><circle cx="11" cy="12" r="3"/></symbol>
+<symbol id="ui-monitor" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="1"/><path d="M8 21h8M12 17v4"/></symbol>
+<symbol id="ui-close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+</defs></svg>
+<header class="app-header">
+  <div class="brand"><svg class="icon" aria-hidden="true"><use href="#ui-file"/></svg><span>linjiade 转换器</span></div>
+  <nav class="tabs" id="tabs" role="tablist" aria-label="转换工具">
+    <button class="tab active" type="button" role="tab" id="tab-cv" data-t="cv" aria-selected="true" aria-controls="p-cv"><svg class="icon" aria-hidden="true"><use href="#ui-convert"/></svg>格式转换</button>
+    <button class="tab" type="button" role="tab" id="tab-mg" data-t="mg" aria-selected="false" aria-controls="p-mg" tabindex="-1"><svg class="icon" aria-hidden="true"><use href="#ui-merge"/></svg>PDF 合并</button>
+    <button class="tab" type="button" role="tab" id="tab-im" data-t="im" aria-selected="false" aria-controls="p-im" tabindex="-1"><svg class="icon" aria-hidden="true"><use href="#ui-image"/></svg>图片合并 PDF</button>
+  </nav>
+  <button class="header-settings" type="button" id="openSettings" aria-haspopup="dialog"><svg class="icon" aria-hidden="true"><use href="#ui-settings"/></svg>设置</button>
+</header>
+<main class="app-main">
+  <section id="p-cv" class="workspace" role="tabpanel" aria-labelledby="tab-cv">
+    <aside id="conversionControls" class="control-pane" aria-label="转换设置">
+      <div class="control-scroll">
+        <div class="tool-heading"><h1>格式转换</h1><p>将文件转换为其他格式</p></div>
+        <div class="flow"><h2>转换流程</h2><ol data-stepper="cv" aria-label="转换进度"><li data-step="1" data-current aria-current="step"><span class="step-number">1</span>选择文件</li><li data-step="2"><span class="step-number">2</span>转换设置</li><li data-step="3"><span class="step-number">3</span>预览与保存</li></ol></div>
+        <div class="file-section" id="fileSelection"><h2 class="section-title">选择文件</h2>
+          <div class="drop" id="drop"><svg class="icon" aria-hidden="true"><use href="#ui-upload"/></svg><div class="t">拖拽文件到此处，或点击选择</div><div class="s">文档、图片、视频、音频</div><input type="file" id="fi" aria-label="选择要转换的文件"></div>
+          <div class="fi" id="fi2"><div class="fi-ico" id="fiIco"></div><div class="fi-det"><div class="fi-name" id="fiName"></div><div class="fi-meta" id="fiMeta"></div></div><button class="fi-x" id="fiX" type="button" aria-label="更换文件"><svg class="icon" aria-hidden="true"><use href="#ui-convert"/></svg>更换文件</button></div>
         </div>
-        <div class="fi" id="fi2">
-          <div class="fi-ico" id="fiIco"></div>
-          <div class="fi-det"><div class="fi-name" id="fiName"></div><div class="fi-meta" id="fiMeta"></div></div>
-          <button class="fi-x" id="fiX"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
-        </div>
-        <div class="fs" id="fs"><label>转换为</label><div class="fg" id="fg"></div></div>
-        <div class="mode" id="pdfMode">
-          <div class="mode-h">
-            <label>PDF 输出模式</label>
-            <div class="mode-note" id="pdfModeHint">文本优先适合编辑，版式优先适合保真。</div>
-          </div>
-          <div class="seg">
-            <input type="radio" name="pdfMode" id="pdfModeText" value="text" checked>
-            <label for="pdfModeText"><b>文本优先</b><span>可编辑 / 段落更自然</span></label>
-            <input type="radio" name="pdfMode" id="pdfModeLayout" value="layout">
-            <label for="pdfModeLayout"><b>版式优先</b><span>更像原稿 / 页面图片</span></label>
-          </div>
-        </div>
-        <button class="go" id="go">开始转换</button>
-        <button type="button" class="rst" id="cancelConversion" style="display:none">取消转换</button>
-        <div id="wordMode" style="display:none;margin-top:12px;color:var(--text2);font-size:13px">
-          <label>Word 输出模式 <select id="wordModeValue"><option value="layout">版式优先（页面、页眉页脚）</option><option value="text">正文优先（简洁排版）</option></select></label>
-        </div>
-        <div id="pptOptions" style="display:none;margin-top:12px;font-size:13px;color:var(--text2)">
-          <label><input type="checkbox" id="pptFallback"> 允许简化兼容导出（可能丢失复杂图形）</label>
-          <button type="button" class="rst" id="printPpt">打印 / 另存为 PDF</button>
-          <p>打印模式保留浏览器渲染效果，使用系统打印窗口保存 PDF。</p>
-        </div>
-        <div class="prog" id="prog"><div class="bar-bg"><div class="bar ok" id="bar"></div></div><div class="prog-t" id="progT"></div><div class="prog-detail" id="progD"></div></div>
-        <div class="res" id="res"></div>
+        <div id="preflightSlot"></div>
+        <div class="fs control-section" id="fs"><label>输出格式</label><div class="fg" id="fg" aria-label="输出格式"></div></div>
+        <div class="mode" id="pdfMode"><div class="mode-h"><label>PDF 输出模式</label><div class="mode-note" id="pdfModeHint">文本优先适合编辑，版式优先适合保真。</div></div><div class="seg"><input type="radio" name="pdfMode" id="pdfModeText" value="text" checked><label for="pdfModeText"><b>文本优先</b><span>可编辑 / 段落更自然</span></label><input type="radio" name="pdfMode" id="pdfModeLayout" value="layout"><label for="pdfModeLayout"><b>版式优先</b><span>更像原稿 / 页面图片</span></label></div></div>
+        <div id="wordMode" class="mode-select control-section" style="display:none"><label for="wordModeValue" class="section-title">Word 输出模式</label><select id="wordModeValue"><option value="layout">版式优先（页面、页眉页脚）</option><option value="text">正文优先（简洁排版）</option></select></div>
+        <div id="qualitySettingsSlot"></div>
+        <div id="advancedSettingsSlot"></div>
+        <div id="pptOptions" class="ppt-options" style="display:none"><label><input type="checkbox" id="pptFallback"> 允许简化兼容导出（可能丢失复杂图形）</label><button type="button" class="rst" id="printPpt">打印 / 另存为 PDF</button><p>使用系统打印窗口保存，复杂效果请核对。</p></div>
+        <div id="outputDirectorySlot"></div>
       </div>
-
-      <!-- PDF 合并 -->
-      <div id="p-mg" style="display:none">
-        <div class="drop" id="dropM">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="18" rx="2"/><path d="M8 3v18"/><path d="M16 3v18"/></svg>
-          <div class="t">选择多个 PDF 文件</div>
-          <div class="s">按选择顺序合并为一个文件</div>
-          <input type="file" id="fiM" accept=".pdf" multiple>
-        </div>
-        <div id="ml" style="margin-top:14px"></div>
-        <button class="go" id="goM" style="display:none">合并 PDF</button>
-        <div class="prog" id="progM"><div class="bar-bg"><div class="bar ok"></div></div><div class="prog-t">正在合并...</div></div>
-        <div class="res" id="resM"></div>
-      </div>
-
-      <!-- 图片合并 -->
-      <div id="p-im" style="display:none">
-        <div class="drop" id="dropI">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>
-          <div class="t">选择多张图片，合并为 PDF</div>
-          <div class="s">PNG / JPG / WebP / BMP / GIF</div>
-          <input type="file" id="fiI" accept="image/*" multiple>
-        </div>
-        <div class="ig" id="il"></div>
-        <button class="go" id="goI" style="display:none">生成 PDF</button>
-        <div class="prog" id="progI"><div class="bar-bg"><div class="bar ok"></div></div><div class="prog-t">正在生成...</div></div>
-        <div class="res" id="resI"></div>
-      </div>
-
-    </div>
-  </div>
-
-  <div class="tags anim" style="animation-delay:.2s">
-    <span class="tag">PDF → Word</span><span class="tag">Word → PDF</span><span class="tag">Word → HTML</span>
-    <span class="tag">PDF → Text</span><span class="tag">Markdown → PDF</span><span class="tag">HTML → PDF</span>
-    <span class="tag">图片互转</span><span class="tag">图片 → PDF</span><span class="tag">Excel ↔ CSV</span>
-    <span class="tag">PDF 合并</span><span class="tag">PPT → PDF</span><span class="tag">MD → Word</span>
-    <span class="tag">MP4 → GIF</span><span class="tag">MOV → MP4</span><span class="tag">AVI → MP4</span>
-    <span class="tag">MP4 → WebM</span><span class="tag">MKV → MP4</span><span class="tag">MP3 → WAV</span>
-    <span class="tag">WAV → MP3</span><span class="tag">FLAC → WAV</span><span class="tag">视频转 GIF</span>
-  </div>
-  <div class="foot anim" style="animation-delay:.4s">
-    <p>All conversions happen locally in your browser.<br>Files never leave your machine.</p>
-    <p style="margin-top:8px">Built by <a href="#">linjiade</a></p>
-  </div>
-</div>
+      <div class="action-dock"><button class="go" id="go" type="button" disabled><svg class="icon" aria-hidden="true"><use href="#ui-convert"/></svg><span>开始转换</span></button><button type="button" class="rst cancel-button" id="cancelConversion" style="display:none">取消转换</button><div class="prog" id="prog" role="status" aria-live="polite"><div class="bar-bg"><div class="bar ok" id="bar"></div></div><div class="prog-t" id="progT"></div><div class="prog-detail" id="progD"></div></div></div>
+    </aside>
+    <section id="previewPane" class="preview-pane" aria-label="导出结果预览"><div class="preview-empty" data-preview-empty><svg class="icon" aria-hidden="true"><use href="#ui-page"/></svg><p>转换完成后在此预览</p></div><div class="res" id="res" aria-live="polite"></div></section>
+  </section>
+  <section id="p-mg" class="workspace" role="tabpanel" aria-labelledby="tab-mg" hidden>
+    <aside class="control-pane" aria-label="PDF 合并设置"><div class="control-scroll"><div class="tool-heading"><h2>PDF 合并</h2><p>按选择顺序合并为一个文件</p></div><div class="flow"><h2>合并流程</h2><ol data-stepper="mg" aria-label="合并进度"><li data-step="1" data-current><span class="step-number">1</span>选择文件</li><li data-step="2"><span class="step-number">2</span>合并设置</li><li data-step="3"><span class="step-number">3</span>预览与保存</li></ol></div><div class="file-section"><div class="drop" id="dropM"><svg class="icon" aria-hidden="true"><use href="#ui-upload"/></svg><div class="t">选择多个 PDF 文件</div><div class="s">至少两个 PDF，保持选择顺序</div><input type="file" id="fiM" accept=".pdf" multiple aria-label="选择要合并的 PDF"></div></div><div id="ml" class="merge-files"></div></div><div class="action-dock"><button class="go" id="goM" type="button" style="display:none">合并 PDF</button><div class="prog" id="progM" role="status"><div class="bar-bg"><div class="bar ok"></div></div><div class="prog-t">正在合并…</div></div></div></aside>
+    <section class="preview-pane" aria-label="PDF 合并结果"><div class="preview-empty" data-preview-empty><svg class="icon" aria-hidden="true"><use href="#ui-page"/></svg><p>合并完成后在此预览</p></div><div class="res" id="resM"></div></section>
+  </section>
+  <section id="p-im" class="workspace" role="tabpanel" aria-labelledby="tab-im" hidden>
+    <aside class="control-pane" aria-label="图片合并设置"><div class="control-scroll"><div class="tool-heading"><h2>图片合并 PDF</h2><p>每张图片生成一页，保持选择顺序</p></div><div class="flow"><h2>合并流程</h2><ol data-stepper="im" aria-label="合并进度"><li data-step="1" data-current><span class="step-number">1</span>选择图片</li><li data-step="2"><span class="step-number">2</span>合并设置</li><li data-step="3"><span class="step-number">3</span>预览与保存</li></ol></div><div class="file-section"><div class="drop" id="dropI"><svg class="icon" aria-hidden="true"><use href="#ui-image"/></svg><div class="t">选择多张图片，合并为 PDF</div><div class="s">PNG / JPG / WebP / BMP / GIF</div><input type="file" id="fiI" accept="image/*" multiple aria-label="选择要合并的图片"></div></div><div class="ig" id="il"></div></div><div class="action-dock"><button class="go" id="goI" type="button" style="display:none">生成 PDF</button><div class="prog" id="progI" role="status"><div class="bar-bg"><div class="bar ok"></div></div><div class="prog-t">正在生成…</div></div></div></aside>
+    <section class="preview-pane" aria-label="图片合并结果"><div class="preview-empty" data-preview-empty><svg class="icon" aria-hidden="true"><use href="#ui-page"/></svg><p>生成 PDF 后在此预览</p></div><div class="res" id="resI"></div></section>
+  </section>
+</main>
+<footer class="app-footer"><p><svg class="icon" aria-hidden="true"><use href="#ui-monitor"/></svg>文件在本机处理，不上传</p><span id="editionStatus"></span></footer>
+<dialog id="appSettings" class="settings-dialog" aria-labelledby="settingsTitle"><div class="dialog-heading"><h2 id="settingsTitle">设置</h2><button type="button" id="closeSettings" aria-label="关闭设置"><svg class="icon" aria-hidden="true"><use href="#ui-close"/></svg></button></div><div class="dialog-body"><p>选择本机目录或浏览器授权目录，文件不会上传。</p><div id="directorySettingsSlot"></div></div></dialog>
 
 <script>
 // ====== Lazy loading: local libraries are loaded only when needed ======
@@ -418,14 +157,7 @@ const LBL={pdf:'PDF',docx:'DOCX',doc:'DOC',pptx:'PPTX',ppt:'PPT',xlsx:'XLSX',xls
 
   const R=ConversionRegistry.routes;
 
-// Tabs
-document.querySelectorAll('.tab').forEach(t=>{
-  t.onclick=()=>{
-    document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));
-    t.classList.add('active');
-    ['cv','mg','im'].forEach(id=>$('p-'+id).style.display=id===t.dataset.t?'block':'none');
-  }
-});
+// Tool navigation is owned by the shared WorkbenchUI shell.
 
 // ====== Format Conversion ======
 let sf=null,st=null;
@@ -2280,160 +2012,6 @@ function addI(fs){Array.from(fs).forEach(f=>{if(f.type.startsWith('image/'))imf.
 function rI(){clearImagePreviewUrls();const list=$('il');list.replaceChildren();imf.forEach((f,i)=>{const url=URL.createObjectURL(f);imagePreviewUrls.push(url);const item=document.createElement('div');item.className='it';const image=document.createElement('img');image.src=url;image.alt=f.name;const remove=document.createElement('button');remove.type='button';remove.textContent='x';remove.addEventListener('click',()=>{imf.splice(i,1);rI()});item.append(image,remove);list.appendChild(item)});$('goI').style.display=imf.length?'block':'none'}
 hook($('goI'),'click',async()=>{if(!imf.length)return;$('progI').classList.add('show');$('goI').disabled=true;try{await ensure('jspdf');const{jsPDF}=window.jspdf;let doc=null;for(const f of imf){const img=await loadImg(f);const w=img.naturalWidth,h=img.naturalHeight;if(!doc)doc=new jsPDF({unit:'px',format:[w,h],orientation:w>h?'landscape':'portrait'});else doc.addPage([w,h],w>h?'landscape':'portrait');const c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(img,0,0);doc.addImage(c.toDataURL('image/jpeg',.95),'JPEG',0,0,w,h);c.width=0;c.height=0}show(doc.output('blob'),'图片合并.pdf',$('resI'))}catch(e){showError(e.message,$('resI'))}finally{$('progI').classList.remove('show');$('goI').disabled=false}});
 
-// Strands WebGL 动态背景 (纯 WebGL2, 无外部依赖)
-(function(){
-let ctn;
-try{
-  ctn=document.getElementById('us-bg');
-  if(!ctn)return;
-
-  const canvas=document.createElement('canvas');
-  canvas.style.cssText='width:100%;height:100%;display:block';
-  const gl=canvas.getContext('webgl2',{alpha:true,premultipliedAlpha:true});
-  if(!gl){ctn.style.display='none';return;}
-  ctn.style.display='block';
-  ctn.appendChild(canvas);
-
-  const isMobile=window.innerWidth<768;
-  const MAX_STRANDS=12,MAX_COLORS=8;
-
-  const VERT=`#version 300 es
-void main(){
-  float x=float((gl_VertexID&1)<<2)-1.0;
-  float y=float((gl_VertexID&2)<<1)-1.0;
-  gl_Position=vec4(x,y,0.0,1.0);
-}`;
-
-  const FRAG=`#version 300 es
-precision highp float;
-uniform float uTime;
-uniform vec2 uResolution;
-uniform vec3 uColors[`+MAX_COLORS+`];
-uniform int uColorCount,uStrandCount;
-uniform float uSpeed,uAmplitude,uWaviness,uThickness,uGlow,uTaper,uSpread,uHueShift,uIntensity,uOpacity,uScale,uSaturation;
-out vec4 fragColor;
-#define PI 3.14159265
-vec3 spectrum(float t){return 0.5+0.5*cos(2.0*PI*(t+vec3(0.0,0.33,0.67)));}
-vec3 samplePalette(float t){
-  t=fract(t);
-  float scaled=t*float(uColorCount);
-  int idx=int(floor(scaled));
-  float blend=fract(scaled);
-  int nxt=idx+1;
-  if(nxt>=uColorCount)nxt=0;
-  return mix(uColors[idx],uColors[nxt],blend);
-}
-vec3 strandColor(float t){
-  if(uColorCount>0)return samplePalette(t);
-  return spectrum(t);
-}
-void main(){
-  vec2 uv=(gl_FragCoord.xy-0.5*uResolution)/uResolution.y;
-  uv/=max(uScale,0.0001);
-  float e=0.06+uIntensity*0.94;
-  float env=pow(max(cos(uv.x*PI*1.3),0.0),uTaper);
-  vec3 col=vec3(0.0);
-  for(int i=0;i<`+MAX_STRANDS+`;i++){
-    if(i>=uStrandCount)break;
-    float fi=float(i);
-    float ph=fi*1.7*uSpread;
-    float freq=(2.0+fi*0.35)*uWaviness;
-    float spd=1.4+fi*1.2;
-    float tt=uTime*uSpeed;
-    float w=sin(uv.x*freq+tt*spd+ph)*0.60+sin(uv.x*freq*1.1-tt*spd*0.7+ph*1.7)*0.40;
-    float amp=(0.1+0.02*e)*env*uAmplitude;
-    float y=w*amp;
-    float d=abs(uv.y-y);
-    float thick=(0.001+0.05*e)*(0.35+env)*uThickness;
-    float g=thick/(d+thick*0.45);g=g*g;
-    float h=fi/float(uStrandCount)+uv.x*0.30+uTime*0.04+uHueShift;
-    col+=strandColor(h)*g*env;
-  }
-  col*=0.45+0.7*e;
-  col=1.0-exp(-col*uGlow);
-  float gray=dot(col,vec3(0.2126,0.7152,0.0722));
-  col=max(mix(vec3(gray),col,uSaturation),0.0);
-  float lum=max(max(col.r,col.g),col.b);
-  fragColor=vec4(col*uOpacity,clamp(lum,0.0,1.0)*uOpacity);
-}`;
-
-  function mkShader(type,src){
-    const s=gl.createShader(type);
-    gl.shaderSource(s,src);
-    gl.compileShader(s);
-    if(!gl.getShaderParameter(s,gl.COMPILE_STATUS)){
-      console.warn('Shader error:',gl.getShaderInfoLog(s));
-      gl.deleteShader(s);return null;
-    }
-    return s;
-  }
-
-  const vs=mkShader(gl.VERTEX_SHADER,VERT);
-  const fs=mkShader(gl.FRAGMENT_SHADER,FRAG);
-  if(!vs||!fs)return;
-
-  const prog=gl.createProgram();
-  gl.attachShader(prog,vs);gl.attachShader(prog,fs);
-  gl.linkProgram(prog);
-  if(!gl.getProgramParameter(prog,gl.LINK_STATUS)){console.warn('Link error:',gl.getProgramInfoLog(prog));return;}
-  gl.useProgram(prog);
-
-  const U=name=>gl.getUniformLocation(prog,name);
-  const loc={};
-  ['uTime','uResolution','uColors','uColorCount','uStrandCount','uSpeed','uAmplitude','uWaviness',
-   'uThickness','uGlow','uTaper','uSpread','uHueShift','uIntensity','uOpacity','uScale','uSaturation'
-  ].forEach(n=>loc[n]=U(n));
-
-  const colors=['#8b5cf6','#a78bfa','#0ea5e9','#f43f5e'];
-  const cArr=[];
-  colors.forEach(h=>{
-    const rgb=/^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(h);
-    if(rgb)cArr.push(parseInt(rgb[1],16)/255,parseInt(rgb[2],16)/255,parseInt(rgb[3],16)/255);
-  });
-  while(cArr.length<MAX_COLORS*3)cArr.push(cArr[cArr.length-3]||0,cArr[cArr.length-2]||0,cArr[cArr.length-1]||0);
-
-  const vao=gl.createVertexArray();
-  gl.bindVertexArray(vao);
-
-  gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
-  gl.enable(gl.BLEND);
-  gl.clearColor(0,0,0,0);
-
-  function resize(){
-    const w=ctn.offsetWidth,h=ctn.offsetHeight;
-    canvas.width=w;canvas.height=h;
-    gl.viewport(0,0,w,h);
-    gl.uniform2f(loc.uResolution,w,h);
-  }
-  window.addEventListener('resize',resize);
-  resize();
-
-  gl.uniform3fv(loc.uColors,cArr);
-  gl.uniform1i(loc.uColorCount,Math.min(colors.length,MAX_COLORS));
-  gl.uniform1i(loc.uStrandCount,isMobile?2:3);
-  gl.uniform1f(loc.uSpeed,.3);
-  gl.uniform1f(loc.uAmplitude,.7);
-  gl.uniform1f(loc.uWaviness,1);
-  gl.uniform1f(loc.uThickness,.6);
-  gl.uniform1f(loc.uGlow,2.2);
-  gl.uniform1f(loc.uTaper,3);
-  gl.uniform1f(loc.uSpread,1);
-  gl.uniform1f(loc.uHueShift,0);
-  gl.uniform1f(loc.uIntensity,.5);
-  gl.uniform1f(loc.uOpacity,.7);
-  gl.uniform1f(loc.uScale,1.5);
-  gl.uniform1f(loc.uSaturation,1.3);
-
-  function render(t){
-    requestAnimationFrame(render);
-    if(document.hidden||activeConversion||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
-    gl.clear(gl.COLOR_BUFFER_BIT);
-    gl.uniform1f(loc.uTime,t*.001);
-    gl.drawArrays(gl.TRIANGLES,0,3);
-  }
-  requestAnimationFrame(render);
-}catch(e){console.warn('WebGL:',e);if(ctn)ctn.style.display='none'}
-})();
 </script>
 </body>
 </html>
