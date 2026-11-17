@@ -66,7 +66,7 @@ async function startDesktop(electron, environment = process.env) {
     const hidden = environment.FORMAT_CONVERTER_TEST_HIDDEN === '1';
     window = new BrowserWindow({
       width: 1280, height: 900, minWidth: 800, minHeight: 600,
-      title: '格式转换器', backgroundColor: '#06060b', show: false, autoHideMenuBar: true,
+      title: 'linjiade 转换器', backgroundColor: '#15171d', show: false, autoHideMenuBar: true,
       webPreferences: {
         preload: path.join(__dirname, 'preload.cjs'), session: privateSession,
         contextIsolation: true, nodeIntegration: false, sandbox: true,

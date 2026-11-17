@@ -3,12 +3,12 @@
 同一个转换核心，提供 Windows 便携软件与公开网页。文件在使用者自己的设备上处理，不上传到转换服务器。
 
 - [公开网站](https://dlinjiade-debug.github.io/format-converter/)：保留主分支独立更新的 Office 引擎与首页。
-- [增强工作台](https://dlinjiade-debug.github.io/format-converter/workbench/)：预检、逐页预览、字体和路径设置。
-- [Windows 便携软件](https://github.com/dlinjiade-debug/format-converter/releases/download/v1.1.0/FormatConverter-1.1.0-windows-x64.exe)：下载后运行，无需安装 Python、Office 或 LibreOffice。当前为未签名版本，发布页提供 SHA-256 校验值。
+- [增强工作台](https://dlinjiade-debug.github.io/format-converter/workbench/)：暗色双栏界面、预检、逐页预览、字体和路径设置。
+- [Windows 便携软件](https://github.com/dlinjiade-debug/format-converter/releases/download/v1.2.0/FormatConverter-1.2.0-windows-x64.exe)：下载后运行，无需安装 Python、Office 或 LibreOffice。当前为未签名版本，发布页提供 SHA-256 校验值；旧版资产保留。
 
 ## 路径与使用
 
-打开“输出、字体与路径设置”：
+输出画质、输出目录在左侧主区；字体、参考 PDF 和兼容选项在“高级设置”；输入/参考目录在顶部“设置”中：
 
 1. 桌面端选择输入、输出、参考 PDF 目录。输入/参考目录可列出文件，点击文件即可选择；设置在本机用户配置目录中持久保存。
 2. 网页端可在支持的浏览器中授权目录。浏览器只显示授权目录名，不能访问任意磁盘路径；不支持目录授权的浏览器仍可选择文件和普通下载。
@@ -63,6 +63,7 @@ npm run build:desktop
 ```bash
 npm run test:all        # 浏览器转换、预览、字体、真实编码、指标工具、25/25/40 页压测
 npm run test:desktop    # 路径边界 + 隐藏原生窗口的完整保存流程
+npm run test:ui         # 键盘、任务状态、真实预览、手机/小窗口布局
 npm run test:corpus     # 对比工具自身的合成测试，不代表真实文件已通过
 npm run test:packaged   # app.asar 完整转换保存 + 便携 EXE 实际启动
 node tests/e2e/verify-public-site.mjs  # build:site 后，验证子路径资源和转换

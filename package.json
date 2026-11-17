@@ -1,6 +1,6 @@
 {
   "name": "format-converter",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "本地处理的文件格式转换器，提供公开网页和可设置路径的 Windows 便携软件。",
   "main": "desktop/main.cjs",
   "scripts": {
@@ -12,6 +12,7 @@
     "corpus": "node scripts/corpus.mjs",
     "build:site": "node scripts/build-public-site.mjs",
     "test:workbench": "node tests/e2e/verify-workbench.mjs && node tests/e2e/verify-svg-vector.mjs && node tests/e2e/verify-release-fixes.mjs",
+    "test:ui": "node tests/e2e/verify-ui.mjs",
     "vendor": "node scripts/vendor-runtime.mjs",
     "test": "node tests/conversion-quality.test.js",
     "test:ppt": "node tests/e2e/verify-ppt.mjs && node tests/e2e/verify-ppt-visual.mjs && node tests/e2e/verify-ppt-streaming.mjs",
@@ -20,7 +21,7 @@
     "test:regressions": "node tests/e2e/verify-regressions.mjs && node tests/e2e/verify-workflow.mjs && node tests/e2e/verify-media.mjs && node tests/e2e/verify-review-fixes.mjs",
     "test:e2e": "npm run test:security && npm run test:pdf && node tests/e2e/verify-pdf-text.mjs && node tests/e2e/verify-word.mjs && node tests/e2e/verify-word-layout.mjs && npm run test:regressions && npm run test:ppt",
     "test:stress": "node tests/e2e/stress.mjs",
-    "test:all": "npm test && node --test tests/desktop.test.cjs && npm run test:corpus && npm run test:e2e && npm run test:workbench && npm run test:stress"
+    "test:all": "npm test && node --test tests/desktop.test.cjs && npm run test:corpus && npm run test:e2e && npm run test:workbench && npm run test:ui && npm run test:stress"
   },
   "repository": {
     "type": "git",

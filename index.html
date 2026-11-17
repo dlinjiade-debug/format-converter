@@ -270,20 +270,22 @@ function handle(f){
   $('prog').classList.remove('show');$('progT').textContent='';$('progD').textContent='';
   releaseResultUrl($('res'));$('res').replaceChildren();$('res').classList.remove('show');
   sf=f;st=null;const e=ext(f.name);
-  const ic=$('fiIco');ic.className='fi-ico '+(ICO[e]||'txt');ic.textContent=LBL[e]||e.toUpperCase();
+  $('conversionControls').querySelector('.tool-heading p').textContent=e==='pptx'?'将文档转换为 PDF 或图片格式':'将文件转换为其他格式';
+  const ic=$('fiIco');ic.className='fi-ico '+(ICO[e]||'txt');ic.textContent=ICO[e]==='ppt'?'P':LBL[e]||e.toUpperCase();ic.setAttribute('aria-hidden','true');
   $('fiName').textContent=f.name;$('fiMeta').textContent=sz(f.size);
   $('fi2').classList.add('show');
   const routes=R[e];$('fg').innerHTML='';
   if(routes&&routes.length){
     routes.forEach(r=>{
       const b=document.createElement('button');b.type='button';b.className='fb';b.setAttribute('aria-label',r.n);b.setAttribute('aria-pressed','false');
-      b.innerHTML=`<span class="e"><span class="sr-only">.</span>${r.f.toUpperCase()}</span><span class="n"${r.n===r.f.toUpperCase()?' hidden':''}>${r.n}</span>`;
+      b.innerHTML=`<span class="sr-only">.${r.f}</span><span class="e">${htmlEscape(r.n)}</span>`;
       b.onclick=()=>{if(isConversionRunning())return;st=r.f;$('fg').querySelectorAll('.fb').forEach(x=>x.classList.remove('on'));b.classList.add('on');$('go').classList.add('show');updatePdfMode();WorkbenchUI.setStage('ready')};
       $('fg').appendChild(b);
     });
     $('fs').classList.add('show');$('go').classList.remove('show');updatePdfMode();
   }else{$('fg').innerHTML='<p style="color:var(--text3);font-size:13px;line-height:1.8">此格式暂不支持转换，请选择界面支持的文件类型。</p>';$('fs').classList.add('show')}
   WorkbenchUI.setStage(routes&&routes.length?'ready':'error');
+  $('conversionControls').querySelector('.control-scroll').scrollTop=0;
 }
 
 function isConversionRunning(){return !!activeConversion||mergeRunning}

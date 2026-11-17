@@ -1,8 +1,13 @@
 import assert from 'node:assert/strict';
 import {launchBrowser,repoFileUrl} from './helpers.mjs';
 import {buildFixture} from './fixture-factory.mjs';
-const browser=await launchBrowser();let failed=0;
-const check=async(name,run)=>{try{await run();console.log('PASS',name)}catch(error){failed++;console.error('FAIL',name,error.message)}};
+const filter=process.argv[2]?new RegExp(process.argv[2],'i'):null;
+const browser=await launchBrowser();let failed=0,executed=0;
+const check=async(name,run)=>{
+ if(filter&&!filter.test(name))return;executed++;let timer;console.log('CHECK',name);
+ const guard=new Promise((_,reject)=>{timer=setTimeout(()=>{const error=new Error('UI check exceeded 20 seconds: '+name);error.name='UITestTimeout';void browser.close().catch(()=>{});reject(error)},20000)});
+ try{await Promise.race([run(),guard]);console.log('PASS',name)}catch(error){failed++;console.error('FAIL',name,error.message);if(error.name==='UITestTimeout')throw error}finally{clearTimeout(timer)}
+};
 try{
  await check('named navigation switches actual tool panels using keyboard',async()=>{
   const page=await browser.newPage();try{
@@ -130,5 +135,30 @@ try{
    await page.locator('#go').click();await page.locator('#res .res-err').waitFor();assert.notEqual(await page.locator('[data-stepper=cv] [aria-current=step]').getAttribute('data-step'),'3');assert.equal(await page.locator('#res .dl').count(),0);
   }finally{await page.close()}
  });
+ await check('small layouts keep advanced controls and long output paths contained',async()=>{
+  for(const [width,height] of [[1366,768],[390,844]]){
+   const page=await browser.newPage({viewport:{width,height}});try{
+    await page.goto(repoFileUrl('index.html'));await page.locator('#fi').setInputFiles({name:'small.txt',mimeType:'text/plain',buffer:Buffer.from('Responsive layout')});await page.locator('#fg .fb').filter({hasText:'.pdf'}).click();await page.locator('#workbenchSettings summary').click();
+    await page.locator('#path-output').evaluate(el=>el.textContent='D:\\很长的输出目录\\'.repeat(35));
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'advanced settings and paths must not overflow horizontally');
+    const button=await page.locator('#go').boundingBox();assert.ok(button.y>=0&&button.y+button.height<=height,'primary action must stay reachable without closing advanced settings');
+   }finally{await page.close()}
+  }
+ });
+ await check('selecting a replacement file returns the control pane to its file context',async()=>{
+  const page=await browser.newPage({viewport:{width:1366,height:768}});try{
+   await page.goto(repoFileUrl('index.html'));await page.locator('#fi').setInputFiles({name:'previous.txt',mimeType:'text/plain',buffer:Buffer.from('Previous file')});await page.locator('#workbenchSettings summary').click();
+   await page.locator('#conversionControls .control-scroll').evaluate(el=>el.scrollTop=el.scrollHeight);assert.ok(await page.locator('#conversionControls .control-scroll').evaluate(el=>el.scrollTop)>0);
+   await page.locator('#fi').setInputFiles({name:'new-context.txt',mimeType:'text/plain',buffer:Buffer.from('New file context')});
+   assert.equal(await page.locator('#conversionControls .control-scroll').evaluate(el=>el.scrollTop),0,'new input must not remain scrolled to old advanced settings');
+  }finally{await page.close()}
+ });
+ await check('PDF preview pagination responds to keyboard controls',async()=>{
+  const page=await browser.newPage();try{
+   await page.goto(repoFileUrl('index.html'));await page.locator('#fi').setInputFiles({name:'keyboard-pages.pptx',mimeType:'application/vnd.openxmlformats-officedocument.presentationml.presentation',buffer:await buildFixture({pages:2,kind:'visual'})});await page.locator('#fg .fb').filter({hasText:'.pdf'}).click();await page.locator('#go').click();await page.waitForFunction(()=>document.querySelector('#previewPage')?.textContent.includes('1 / 2'));
+   await page.locator('#previewNext').focus();await page.keyboard.press('Enter');await page.waitForFunction(()=>document.querySelector('#previewPage')?.textContent.includes('2 / 2'));await page.getByRole('spinbutton',{name:'预览页码'}).fill('1');await page.keyboard.press('Tab');await page.waitForFunction(()=>document.querySelector('#previewPage')?.textContent.includes('1 / 2'));
+  }finally{await page.close()}
+ });
 }finally{await browser.close()}
+if(!executed){console.error('No UI tests matched the supplied filter');failed++}
 if(failed)process.exitCode=1;
