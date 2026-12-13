@@ -53,3 +53,17 @@
 | 同一页面连续 20 次 × 8 页 PPTX | 中位 1.97 秒，P95 2.00 秒，最慢 2.01 秒 | 每轮预览与切换功能正常，抽查输出文件及页序，末轮逐页核验；最后手动下载，无自动下载 |
 
 整轮 81.11 秒，退出码 0，0 外部请求、0 页面异常。第 1/5/10/15/20 轮强制垃圾回收后 JS 堆采样依次为 13.6/14.1/14.4/14.4/14.5 MiB，V8 报告的 backing storage 均为 6.3 MiB。并非浏览器整进程/显存峰值，不代表长期无泄漏。DOCX 核验了包结构与嵌入图，不等同于 Office 打开后的逐页排版复核。PPT 合成素材较小，不代表大型图片媒体或任意真实 Office 文档同样快。
+
+## 最终构建
+
+- 2026-12-13 修复后重新构建 `FormatConverter-1.2.0-windows-x64.exe`，大小 118,826,645 字节，SHA-256：`9dd0524a39f9850cfb7b16c86a47f3e12a1345865e1c93dbc871e99c43b60fbc`。
+- `npm run test:packaged` 退出码 0；app.asar 内运行文件与已验收源码一致。实测原生选目录、转换、结果预览、保存、同名另存、路径持久化和便携 EXE 启动。只更新确认属于本项目的原桌面快捷方式。
+- [GitHub Ubuntu 全套测试](https://github.com/dlinjiade-debug/format-converter/actions/runs/49112227394) 已通过，运行时代码提交 `f89eca9`。[Draft PR #1](https://github.com/dlinjiade-debug/format-converter/pull/1) 仍不合并 master。
+
+## 公网复核
+
+- 2026-12-13 [v1.2.0](https://github.com/dlinjiade-debug/format-converter/releases/tag/v1.2.0) 已发布，服务端 digest 与本地 EXE 的 SHA-256 一致，下载 HTTP 200 且大小正确，公开校验文件与本地一致。v1.1.0 资产保留。
+- [增强工作台](https://dlinjiade-debug.github.io/format-converter/workbench/) 发布于 `codex/public-site` 提交 `36a7cea`。站点清单确认干净源码 `f89eca9`；根首页和 vendor 保留，上游 master 仍为 `56b731a`。
+- 公网实测：双页 PPT 转 PDF、两页预览、手动下载；手机 390px 三个导航可用、设置可打开/关闭、下载入口指向 1.2.0、无横向溢出。无外部请求或页面异常。
+
+交付决策：复用现有非 master 工作区，避免另一份工作树，但靠明确暂存隔离用户已有文件；审核后再发布，宁可延后上线也不发布未经验证的包。验证与发布文档用实测更新，Windows 以本机运行结果为据。Word 切回后保留手动预览以释放解码资源，需要多点一次；本轮未改合并引擎取消能力或扩大 Office 保真承诺。
