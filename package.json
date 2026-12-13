@@ -21,6 +21,7 @@
     "test:regressions": "node tests/e2e/verify-regressions.mjs && node tests/e2e/verify-workflow.mjs && node tests/e2e/verify-media.mjs && node tests/e2e/verify-review-fixes.mjs",
     "test:e2e": "npm run test:security && npm run test:pdf && node tests/e2e/verify-pdf-text.mjs && node tests/e2e/verify-word.mjs && node tests/e2e/verify-word-layout.mjs && npm run test:regressions && npm run test:ppt",
     "test:stress": "node tests/e2e/stress.mjs",
+    "test:stress:workbench": "node tests/e2e/stress-workbench.mjs",
     "test:all": "npm test && node --test tests/desktop.test.cjs && npm run test:corpus && npm run test:e2e && npm run test:workbench && npm run test:ui && npm run test:stress"
   },
   "repository": {

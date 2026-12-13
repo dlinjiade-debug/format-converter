@@ -64,6 +64,7 @@ npm run build:desktop
 npm run test:all        # 浏览器转换、预览、字体、真实编码、指标工具、25/25/40 页压测
 npm run test:desktop    # 路径边界 + 隐藏原生窗口的完整保存流程
 npm run test:ui         # 键盘、任务状态、真实预览、手机/小窗口布局
+npm run test:stress:workbench # 120 页 PPT、60 页扫描 PDF、同窗口连续转换及内存采样
 npm run test:corpus     # 对比工具自身的合成测试，不代表真实文件已通过
 npm run test:packaged   # app.asar 完整转换保存 + 便携 EXE 实际启动
 node tests/e2e/verify-public-site.mjs  # build:site 后，验证子路径资源和转换

@@ -238,12 +238,16 @@ function resetTool(container){
   if(container.id==='resM'){mf=[];$('fiM').value='';rM();WorkbenchUI.setStage('empty','mg')}
   else{imf=[];$('fiI').value='';rI();WorkbenchUI.setStage('empty','im')}
 }
+function invalidateMergeResult(container){
+  const host=container.querySelector('.res-ok');if(host)ConversionWorkbench.disposePreview(host);
+  releaseResultUrl(container);container.replaceChildren();container.classList.remove('show');
+}
 function hook(el,ev,fn){el.addEventListener(ev,fn)}
 hook($('drop'),'dragover',e=>{e.preventDefault();$('drop').classList.add('over')});
 hook($('drop'),'dragleave',()=>$('drop').classList.remove('over'));
 hook($('drop'),'drop',e=>{e.preventDefault();$('drop').classList.remove('over');if(e.dataTransfer.files.length)handle(e.dataTransfer.files[0])});
 hook($('fi'),'change',()=>{if($('fi').files.length)handle($('fi').files[0])});
-hook($('fiX'),'click',()=>{rst();$('fi').click()});
+hook($('fiX'),'click',()=>{$('fi').click()});
 
 function pdfModeValue(){
   const el=document.querySelector('input[name="pdfMode"]:checked');
@@ -1720,10 +1724,22 @@ async function printPpt(f){
   await printPages(result.nodes,result.width,result.height,result.dispose);setConversionWarnings(result.warnings);
 }
 hook($('printPpt'),'click',async()=>{
-  if(!sf||activeConversion)return;const file=sf;
-  const job={controller:new AbortController()};activeConversion=job;
+  if(!sf||isConversionRunning())return;const file=sf;
+  const job={controller:new AbortController(),revision:inputRevision};activeConversion=job;
+  WorkbenchUI.setStage('converting');ConversionWorkbench.lock(true);
   $('printPpt').disabled=true;$('go').disabled=true;$('cancelConversion').style.display='block';$('cancelConversion').disabled=false;
-  try{await printPpt(file)}catch(error){if(error.name!=='AbortError')showError(error.message)}finally{if(activeConversion===job)activeConversion=null;$('printPpt').disabled=false;$('go').disabled=false;$('cancelConversion').style.display='none'}
+  $('prog').classList.add('show');$('progT').textContent='正在准备打印…';$('progD').textContent='正在解析文件…';$('bar').className='bar ok';
+  try{
+    await printPpt(file);
+    if(job.revision===inputRevision){$('progT').textContent='打印窗口已打开';$('progD').textContent='请在系统打印窗口确认保存。';WorkbenchUI.setStage('ready')}
+  }catch(error){
+    if(job.revision!==inputRevision)return;
+    if(job.controller.signal.aborted||error.name==='AbortError'){$('progT').textContent='打印准备已取消';$('progD').textContent='可以再次打印或重新选择文件。';WorkbenchUI.setStage('cancelled')}
+    else showError(error.message);
+  }finally{
+    if(activeConversion===job)activeConversion=null;
+    ConversionWorkbench.lock(false);$('printPpt').disabled=false;$('cancelConversion').style.display='none';WorkbenchUI.sync();
+  }
 });
 
 // ====== Other conversions ======
@@ -2017,8 +2033,8 @@ hook($('dropM'),'dragover',e=>{e.preventDefault();$('dropM').classList.add('over
 hook($('dropM'),'dragleave',()=>$('dropM').classList.remove('over'));
 hook($('dropM'),'drop',e=>{e.preventDefault();$('dropM').classList.remove('over');addM(e.dataTransfer.files)});
 hook($('fiM'),'change',()=>addM($('fiM').files));
-function addM(fs){if(isConversionRunning())return;Array.from(fs).forEach(f=>{if(ext(f.name)==='pdf')mf.push(f)});rM()}
-function rM(){const list=$('ml');list.replaceChildren();mf.forEach((f,i)=>{const row=document.createElement('div');row.className='mi';const index=document.createElement('span');index.className='mi-i';index.textContent=String(i+1);const name=document.createElement('span');name.className='mi-n';name.textContent=f.name;const size=document.createElement('span');size.className='mi-s';size.textContent=sz(f.size);const remove=document.createElement('button');remove.className='mi-x';remove.type='button';remove.textContent='移除';remove.addEventListener('click',()=>{if(isConversionRunning())return;mf.splice(i,1);rM()});row.append(index,name,size,remove);list.appendChild(row)});$('goM').style.display=mf.length>=2?'block':'none';WorkbenchUI.setStage(mf.length>=2?'ready':'empty','mg')}
+function addM(fs){if(isConversionRunning())return;const added=Array.from(fs).filter(f=>ext(f.name)==='pdf');if(!added.length)return;mf.push(...added);rM()}
+function rM(){invalidateMergeResult($('resM'));const list=$('ml');list.replaceChildren();mf.forEach((f,i)=>{const row=document.createElement('div');row.className='mi';const index=document.createElement('span');index.textContent=String(i+1);const name=document.createElement('span');name.className='mi-n';name.textContent=f.name;const size=document.createElement('span');size.className='mi-s';size.textContent=sz(f.size);const remove=document.createElement('button');remove.className='mi-x';remove.type='button';remove.textContent='移除';remove.addEventListener('click',()=>{if(isConversionRunning())return;mf.splice(i,1);rM()});row.append(index,name,size,remove);list.appendChild(row)});$('goM').style.display=mf.length>=2?'block':'none';WorkbenchUI.setStage(mf.length>=2?'ready':'empty','mg')}
 hook($('goM'),'click',async()=>{
   if(mf.length<2||isConversionRunning())return;const files=mf.slice();mergeRunning=true;WorkbenchUI.setStage('converting','mg');ConversionWorkbench.lock(true);ConversionWorkbench.disposePreview();$('resM').classList.remove('show');$('progM').classList.add('show');$('goM').disabled=true;
   try{
@@ -2035,8 +2051,8 @@ hook($('dropI'),'dragover',e=>{e.preventDefault();$('dropI').classList.add('over
 hook($('dropI'),'dragleave',()=>$('dropI').classList.remove('over'));
 hook($('dropI'),'drop',e=>{e.preventDefault();$('dropI').classList.remove('over');addI(e.dataTransfer.files)});
 hook($('fiI'),'change',()=>addI($('fiI').files));
-function addI(fs){if(isConversionRunning())return;Array.from(fs).forEach(f=>{if(f.type.startsWith('image/'))imf.push(f)});rI()}
-function rI(){clearImagePreviewUrls();const list=$('il');list.replaceChildren();imf.forEach((f,i)=>{const url=URL.createObjectURL(f);imagePreviewUrls.push(url);const item=document.createElement('div');item.className='it';const image=document.createElement('img');image.src=url;image.alt=f.name;const remove=document.createElement('button');remove.type='button';remove.setAttribute('aria-label','移除 '+f.name);remove.innerHTML='<svg class="icon" aria-hidden="true"><use href="#ui-close"/></svg>';remove.addEventListener('click',()=>{if(isConversionRunning())return;imf.splice(i,1);rI()});item.append(image,remove);list.appendChild(item)});$('goI').style.display=imf.length?'block':'none';WorkbenchUI.setStage(imf.length?'ready':'empty','im')}
+function addI(fs){if(isConversionRunning())return;const added=Array.from(fs).filter(f=>f.type.startsWith('image/'));if(!added.length)return;imf.push(...added);rI()}
+function rI(){invalidateMergeResult($('resI'));clearImagePreviewUrls();const list=$('il');list.replaceChildren();imf.forEach((f,i)=>{const url=URL.createObjectURL(f);imagePreviewUrls.push(url);const item=document.createElement('div');item.className='it';const image=document.createElement('img');image.src=url;image.alt=f.name;const remove=document.createElement('button');remove.type='button';remove.setAttribute('aria-label','移除 '+f.name);remove.innerHTML='<svg class="icon" aria-hidden="true"><use href="#ui-close"/></svg>';remove.addEventListener('click',()=>{if(isConversionRunning())return;imf.splice(i,1);rI()});item.append(image,remove);list.appendChild(item)});$('goI').style.display=imf.length?'block':'none';WorkbenchUI.setStage(imf.length?'ready':'empty','im')}
 hook($('goI'),'click',async()=>{
   if(!imf.length||isConversionRunning())return;const files=imf.slice();mergeRunning=true;WorkbenchUI.setStage('converting','im');ConversionWorkbench.lock(true);ConversionWorkbench.disposePreview();$('resI').classList.remove('show');$('progI').classList.add('show');$('goI').disabled=true;
   try{
